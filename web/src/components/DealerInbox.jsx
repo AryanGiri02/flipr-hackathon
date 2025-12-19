@@ -1,6 +1,5 @@
 import React from 'react';
-import axios from 'axios';
-
+import api from '../api';
 const DealerInbox = ({ bookings, isReadOnly, refreshBookings, onCancel }) => {
   // --- ANALYTICS ---
   const totalRevenue = bookings.reduce((sum, b) => {
@@ -13,7 +12,7 @@ const DealerInbox = ({ bookings, isReadOnly, refreshBookings, onCancel }) => {
   // --- ACTIONS ---
   const handleStatus = async (id, newStatus) => {
     try {
-      await axios.patch(`http://localhost:8080/bookings/${id}`, { status: newStatus });
+      await api.patch(`/bookings/${id}`, { status: newStatus });
       refreshBookings(); 
       if (newStatus === 'DELIVERED') alert("✅ Trip Completed! CO2 Savings Report Generated.");
     } catch (error) {
@@ -26,7 +25,7 @@ const DealerInbox = ({ bookings, isReadOnly, refreshBookings, onCancel }) => {
     if (!window.confirm("⚠️ Are you sure? This will delete ALL revenue and trip history.")) return;
     
     try {
-        await axios.delete('http://localhost:8080/bookings');
+        await api.delete('/bookings');
         alert("🧹 Dashboard Reset Successful!");
         refreshBookings(); 
     } catch (error) {

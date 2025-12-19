@@ -65,19 +65,31 @@ func main() {
 	// 4. API ROUTES
 	// ---------------------------------------------------------
 
-	// Truck Routes
-	r.POST("/trucks", truckHandler.CreateTruck)
-	r.GET("/trucks", truckHandler.GetAllTrucks)
-	r.DELETE("/trucks", truckHandler.ClearFleet)
-	r.POST("/optimize", truckHandler.Optimize)
-	// Booking Routes
-	r.POST("/bookings", bookingHandler.CreateBooking)
-	r.GET("/bookings", bookingHandler.GetAllBookings)
-	r.DELETE("/bookings", bookingHandler.ClearHistory)
-	r.PATCH("/bookings/:id/cancel", bookingHandler.CancelBooking)
-	// NEW: Route to update status
-	r.PATCH("/bookings/:id", bookingHandler.UpdateStatus)
+	dealer := r.Group("/")
+dealer.Use(handler.AuthMiddleware("dealer"))
+{
+    // Fleet Management
+    dealer.POST("/trucks", truckHandler.CreateTruck)
+    dealer.DELETE("/trucks", truckHandler.ClearFleet)
 
+    // Order Management
+    dealer.GET("/bookings", bookingHandler.GetAllBookings) // Dealers also see their inbox
+    dealer.PATCH("/bookings/:id", bookingHandler.UpdateStatus) // Accepting/Rejecting
+    dealer.DELETE("/bookings", bookingHandler.ClearHistory)
+}
+
+warehouse := r.Group("/")
+warehouse.Use(handler.AuthMiddleware("warehouse"))
+{
+    // Search & Optimization
+    warehouse.GET("/trucks", truckHandler.GetAllTrucks)
+    warehouse.POST("/optimize", truckHandler.Optimize)
+
+    // Booking Actions
+    warehouse.POST("/bookings", bookingHandler.CreateBooking)
+    warehouse.GET("/bookings", bookingHandler.GetAllBookings)
+    warehouse.PATCH("/bookings/:id/cancel", bookingHandler.CancelBooking)
+}
 	// ---------------------------------------------------------
 	// 5. START SERVER
 	// ---------------------------------------------------------

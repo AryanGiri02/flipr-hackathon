@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import axios from 'axios'
+import api from '../api';
 import './App.css'
 import { SAMPLE_FLEET } from './data/fleet';
 import { getRealDistance } from './data/distanceMatrix';
@@ -35,16 +35,16 @@ function App() {
   }, [userRole]);
 
   // Add this near your other useEffects
-useEffect(() => {
-  if (!userRole) return;
+  useEffect(() => {
+    if (!userRole) return;
 
-  // Poll for updates every 2 seconds
-  const interval = setInterval(() => {
-    fetchBookings();
-  }, 2000);
+    // Poll for updates every 2 seconds
+    const interval = setInterval(() => {
+      fetchBookings();
+    }, 2000);
 
-  return () => clearInterval(interval); // Cleanup on unmount
-}, [userRole]); // Re-run if login state changes
+    return () => clearInterval(interval); // Cleanup on unmount
+  }, [userRole]); // Re-run if login state changes
 
   const handleLogout = () => {
     localStorage.removeItem('token');
@@ -56,16 +56,21 @@ useEffect(() => {
 
   // --- API HELPERS ---
   const fetchBookings = () => {
-    axios.get('http://localhost:8080/bookings')
+    const token = localStorage.getItem('token'); // Get the token saved during login
+
+    api.get('/bookings')
       .then(res => setBookings(res.data || []))
-      .catch(err => console.error(err));
+      .catch(err => {
+        console.error(err);
+        if (err.response?.status === 401) handleLogout(); // Logout if token is expired/invalid
+      });
   };
 
   // --- HANDLERS (Logic stays here) ---
   const handleCancelBooking = async (id) => {
     if (!window.confirm("Are you sure you want to cancel this booking?")) return;
     try {
-      const res = await axios.patch(`http://localhost:8080/bookings/${id}/cancel`);
+      const res = await api.patch(`/bookings/${id}/cancel`);
       alert("✅ " + res.data.message);
       fetchBookings();
     } catch (error) {
@@ -76,10 +81,10 @@ useEffect(() => {
   const handleLoadDemoData = async () => {
     setMessage("🧹 Cleaning old data...")
     try {
-      await axios.delete('http://localhost:8080/trucks')
+      await api.delete('/trucks')
       setMessage("⏳ Importing fresh fleet...")
       for (const truck of SAMPLE_FLEET) {
-        await axios.post('http://localhost:8080/trucks', { ...truck, dimensions: { length: truck.length, width: truck.width, height: truck.height }, is_available: true })
+        await api.post('/trucks', { ...truck, dimensions: { length: truck.length, width: truck.width, height: truck.height }, is_available: true })
       }
       setMessage("✅ Fleet Reset & Ready!")
     } catch (error) { setMessage("❌ Error during import.") }
@@ -88,7 +93,7 @@ useEffect(() => {
   const handleAddTruck = async (e) => {
     e.preventDefault()
     try {
-      await axios.post('http://localhost:8080/trucks', {
+      await api.post('/trucks', {
         plate_number: truck.plate_number,
         max_weight: Number(truck.max_weight),
         dimensions: { length: Number(truck.length), width: Number(truck.width), height: Number(truck.height) },
@@ -108,7 +113,7 @@ useEffect(() => {
     setMessage("🔄 Optimizing...");
     try {
       const formattedItems = shipment.items.map(item => ({ description: item.description, length: Number(item.length), width: Number(item.width), height: Number(item.height), weight: Number(item.weight), quantity: Number(item.quantity) }))
-      const res = await axios.post('http://localhost:8080/optimize', { origin: shipment.origin, destination: shipment.destination, deadline: new Date(shipment.deadline), items: formattedItems })
+      const res = await api.post('/optimize', { origin: shipment.origin, destination: shipment.destination, deadline: new Date(shipment.deadline), items: formattedItems })
 
       const uniqueMatches = Object.values((res.data.matches || []).reduce((acc, match) => { if (!acc[match.truck.plate_number]) acc[match.truck.plate_number] = match; return acc; }, {}));
       setMatches(uniqueMatches)
@@ -125,7 +130,7 @@ useEffect(() => {
     const formattedItems = shipment.items.map(item => ({ description: item.description, length: Number(item.length), width: Number(item.width), height: Number(item.height), weight: Number(item.weight), quantity: Number(item.quantity) }));
 
     try {
-      await axios.post('http://localhost:8080/bookings', {
+      await api.post('/bookings', {
         truck_id: match.truck.plate_number,
         truck_plate: match.truck.plate_number,
         origin: shipment.origin,
