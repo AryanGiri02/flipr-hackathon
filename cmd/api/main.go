@@ -4,7 +4,6 @@ import (
 	"log"
 	"os"
 
-	// UPDATED PATHS: Matching your folder structure
 	"flipr-logistics/internal/database"
 	"flipr-logistics/internal/handler"
 	"flipr-logistics/internal/repository"
@@ -18,81 +17,82 @@ func main() {
 
 	mongoURI := os.Getenv("MONGO_URI")
 	if mongoURI == "" {
-		mongoURI = "mongodb://localhost:27017" // Fallback for local testing
+		mongoURI = "mongodb://localhost:27017"
 	}
-	// ---------------------------------------------------------
-	// 1. DATABASE CONNECTION
-	// ---------------------------------------------------------
+
+	// 1. CONNECT DB
 	client, err := database.ConnectDB()
 	if err != nil {
 		log.Fatal("❌ Failed to connect to DB:", err)
 	}
 
-	// ---------------------------------------------------------
-	// 2. DEPENDENCY INJECTION
-	// ---------------------------------------------------------
-
-	// --- A. TRUCK DOMAIN ---
+	// 2. SETUP LAYERS
 	truckRepo := repository.NewTruckRepository(client)
 	truckService := service.NewTruckService(truckRepo)
 	truckHandler := handler.NewTruckHandler(truckService)
 
-	// --- B. BOOKING DOMAIN ---
-	// Note: We pass the specific Database object here as we defined in the repo
 	bookingRepo := repository.NewBookingRepository(client.Database("flipr-logistics"))
-	bookingHandler := handler.NewBookingHandler(bookingRepo, *truckRepo)
-	// NEW: Auth Components
 	userRepo := repository.NewUserRepository(client.Database("flipr-logistics"))
+
+	// Pass truckRepo to BookingHandler so it can check availability
+	bookingHandler := handler.NewBookingHandler(bookingRepo, *truckRepo)
 	authHandler := handler.NewAuthHandler(userRepo)
 
-	// ---------------------------------------------------------
-	// 3. SERVER SETUP
-	// ---------------------------------------------------------
+	// 3. SETUP ROUTER
 	r := gin.Default()
 
-	// CORS Config
 	config := cors.DefaultConfig()
 	config.AllowOrigins = []string{"http://localhost:5173"}
 	config.AllowMethods = []string{"GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"}
 	config.AllowHeaders = []string{"Origin", "Content-Length", "Content-Type", "Authorization"}
 	r.Use(cors.New(config))
 
-	// AUTH ROUTES (Public)
+	// --- PUBLIC ROUTES ---
 	r.POST("/signup", authHandler.Signup)
 	r.POST("/login", authHandler.Login)
 
-	// ---------------------------------------------------------
-	// 4. API ROUTES
-	// ---------------------------------------------------------
-
+	// --- SHARED ROUTES (Log in required, any role) ---
+	common := r.Group("/")
+	common.Use(handler.AuthMiddleware("")) 
+	{
+		// 1. Bookings: Both need to see the list
+		common.GET("/bookings", bookingHandler.GetAllBookings)
+		
+		// 2. Trucks: Dealer needs to see Fleet, Warehouse needs to Search
+		common.GET("/trucks", truckHandler.GetAllTrucks)
+	}
+	
+	// --- DEALER ONLY ---
 	dealer := r.Group("/")
-dealer.Use(handler.AuthMiddleware("dealer"))
-{
-    // Fleet Management
-    dealer.POST("/trucks", truckHandler.CreateTruck)
-    dealer.DELETE("/trucks", truckHandler.ClearFleet)
+	dealer.Use(handler.AuthMiddleware("dealer"))
+	{
+		// Fleet Management
+		dealer.POST("/trucks", truckHandler.CreateTruck)
+		dealer.DELETE("/trucks", truckHandler.ClearFleet)
 
-    // Order Management
-    dealer.GET("/bookings", bookingHandler.GetAllBookings) // Dealers also see their inbox
-    dealer.PATCH("/bookings/:id", bookingHandler.UpdateStatus) // Accepting/Rejecting
-    dealer.DELETE("/bookings", bookingHandler.ClearHistory)
-}
+		// Order Management
+		// (GET /bookings is handled in common now)
+		dealer.PATCH("/bookings/:id", bookingHandler.UpdateStatus)
+		dealer.DELETE("/bookings", bookingHandler.ClearHistory)
+	}
 
-warehouse := r.Group("/")
-warehouse.Use(handler.AuthMiddleware("warehouse"))
-{
-    // Search & Optimization
-    warehouse.GET("/trucks", truckHandler.GetAllTrucks)
-    warehouse.POST("/optimize", truckHandler.Optimize)
+	// --- WAREHOUSE ONLY ---
+	warehouse := r.Group("/")
+	warehouse.Use(handler.AuthMiddleware("warehouse"))
+	{
+		// Search & Optimization
+		// (GET /trucks is handled in common now)
+		warehouse.POST("/optimize", truckHandler.Optimize)
 
-    // Booking Actions
-    warehouse.POST("/bookings", bookingHandler.CreateBooking)
-    warehouse.GET("/bookings", bookingHandler.GetAllBookings)
-    warehouse.PATCH("/bookings/:id/cancel", bookingHandler.CancelBooking)
-}
-	// ---------------------------------------------------------
-	// 5. START SERVER
-	// ---------------------------------------------------------
+		// Booking Actions
+		warehouse.POST("/bookings", bookingHandler.CreateBooking)
+		// Inside the Booking Routes section:
+		warehouse.PUT("/bookings/:id", bookingHandler.UpdateBookingDetails) // <--- ADD THIS
+		// (GET /bookings is handled in common now)
+		warehouse.PATCH("/bookings/:id/cancel", bookingHandler.CancelBooking)
+		warehouse.DELETE("/bookings/:id", bookingHandler.DeleteBooking)
+	}
+
 	log.Println("🚀 Server running on http://localhost:8080")
 	r.Run(":8080")
 }

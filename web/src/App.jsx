@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import api from '../api';
+import api from './api';
 import './App.css'
 import { SAMPLE_FLEET } from './data/fleet';
 import { getRealDistance } from './data/distanceMatrix';
@@ -53,6 +53,16 @@ function App() {
     setMatches([]);
     setBookings([]);
   };
+
+  // Inside App()
+  const metrics = {
+  total: bookings.length,
+  // Optimization Rate = % of shipments that aren't 'PENDING' or 'CANCELLED'
+  optRate: bookings.length > 0 
+    ? ((bookings.filter(b => b.status !== 'PENDING' && b.status !== 'CANCELLED').length / bookings.length) * 100).toFixed(0) 
+    : 0,
+  inTransit: bookings.filter(b => b.status === 'IN_TRANSIT').length
+};
 
   // --- API HELPERS ---
   const fetchBookings = () => {
@@ -122,31 +132,80 @@ function App() {
     } catch (error) { setMessage('❌ Error: Optimization failed') }
   }
 
+  const handleDeleteShipment = async (id) => {
+    if (!window.confirm("Permanently delete this shipment record?")) return;
+    try {
+      await api.delete(`/bookings/${id}`); // Ensure you have this route in main.go
+      alert("🗑️ Shipment Deleted");
+      fetchBookings();
+    } catch (error) {
+      alert("❌ Error deleting shipment");
+    }
+  };
+  const handleDeleteBooking = async (id) => {
+    if (!window.confirm("Permanently delete this shipment record?")) return;
+    try {
+        await api.delete(`/bookings/${id}`);
+        alert("🗑️ Shipment Deleted");
+        fetchBookings();
+    } catch (error) {
+        alert("❌ Error: " + (error.response?.data?.error || "Failed to delete"));
+    }
+};
+
   const handleBook = async (match) => {
-    if (bookings.some(b => b.truck_id === match.truck.plate_number && b.status === 'PENDING')) { alert("⚠️ Already booked!"); return; }
+    if (bookings.some(b => b.truck_id === match.truck.plate_number && b.status === 'PENDING')) { 
+        alert("⚠️ Already booked!"); return; 
+    }
 
     const distanceKm = getRealDistance(shipment.origin, shipment.destination);
     const calculatedPrice = distanceKm * match.truck.cost_per_km;
-    const formattedItems = shipment.items.map(item => ({ description: item.description, length: Number(item.length), width: Number(item.width), height: Number(item.height), weight: Number(item.weight), quantity: Number(item.quantity) }));
+    
+    // Parse items to numbers
+    const formattedItems = shipment.items.map(item => ({
+        description: item.description,
+        length: Number(item.length),
+        width: Number(item.width),
+        height: Number(item.height),
+        weight: Number(item.weight),
+        quantity: Number(item.quantity)
+    }));
+
+    // Calculate Totals (Task 3 requirement)
+    const totalWeight = formattedItems.reduce((sum, item) => sum + (item.weight * item.quantity), 0);
+    const totalVolume = formattedItems.reduce((sum, item) => sum + (item.length * item.width * item.height * item.quantity), 0);
 
     try {
-      await api.post('/bookings', {
-        truck_id: match.truck.plate_number,
-        truck_plate: match.truck.plate_number,
-        origin: shipment.origin,
-        destination: shipment.destination,
-        total_price: calculatedPrice,
-        items: formattedItems,
-        total_weight: formattedItems.reduce((sum, item) => sum + (item.weight * item.quantity), 0),
-        status: "PENDING"
-      });
-      alert(`✅ Sent to Dealer!`);
-      fetchBookings();
-    } catch (error) { alert("❌ Booking Failed: " + (error.response?.data?.error || error.message)); }
-  };
+        await api.post('/bookings', {
+            truck_id: match.truck.plate_number,
+            truck_plate: match.truck.plate_number,
+            origin: shipment.origin,
+            destination: shipment.destination,
+            total_price: calculatedPrice,
+            items: formattedItems,
+            total_weight: totalWeight,
+            total_volume: totalVolume, // Send Volume
+            status: "PENDING"
+        });
+        alert(`✅ Sent to Dealer!`);
+        fetchBookings();
+    } catch (error) {
+        alert("❌ Booking Failed: " + (error.response?.data?.error || error.message));
+    }
+};
 
   // --- RENDER ---
   if (!userRole) return <LoginScreen onLogin={setUserRole} />;
+
+  // Add this logic before the return statement
+  const totalShipments = bookings.length;
+  const completedShipments = bookings.filter(b => b.status === 'DELIVERED').length;
+  const activeShipments = bookings.filter(b => b.status === 'IN_TRANSIT' || b.status === 'APPROVED').length;
+
+  // Optimization %: For the demo, we calculate how many bookings resulted in an 'Approved' state
+  const optimizationRate = totalShipments > 0
+    ? ((bookings.filter(b => b.status !== 'PENDING' && b.status !== 'CANCELLED').length / totalShipments) * 100).toFixed(0)
+    : 0;
 
   return (
     <div className="container">
@@ -166,10 +225,26 @@ function App() {
             <ShipmentForm shipment={shipment} setShipment={setShipment} handleOptimize={handleOptimize} />
 
             <div className="card">
-              <DealerInbox bookings={bookings} isReadOnly={true} onCancel={handleCancelBooking} />
+              <DealerInbox bookings={bookings} isReadOnly={true} onCancel={handleCancelBooking} refreshBookings={fetchBookings}/>
             </div>
           </div>
           <FleetResults matches={matches} lastSearch={lastSearch} handleBook={handleBook} />
+
+          {/* METRICS BAR */}
+          <div className="metrics-grid" style={{ display: 'flex', gap: '20px', marginBottom: '20px' }}>
+            <div className="card" style={{ flex: 1, textAlign: 'center' }}>
+              <h3>📦 Total Shipments</h3>
+              <p style={{ fontSize: '2em', fontWeight: 'bold' }}>{metrics.total}</p>
+            </div>
+            <div className="card" style={{ flex: 1, textAlign: 'center' }}>
+              <h3>📈 Active Orders %</h3>
+              <p style={{ fontSize: '2em', fontWeight: 'bold', color: '#10b981' }}>{metrics.optRate}%</p>
+            </div>
+            <div className="card" style={{ flex: 1, textAlign: 'center' }}>
+              <h3>🚚 In Transit</h3>
+              <p style={{ fontSize: '2em', fontWeight: 'bold', color: '#3b82f6' }}>{metrics.inTransit}</p>
+            </div>
+          </div>
         </>
       )}
 

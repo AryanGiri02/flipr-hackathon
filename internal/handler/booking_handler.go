@@ -60,15 +60,14 @@ func (h *BookingHandler) UpdateStatus(c *gin.Context) {
         return
     }
 
-    // 1. Get the Booking (We need the TruckID)
+    // 1. Get the Booking to see which Truck is being used
     booking, err := h.repo.GetByID(id)
     if err != nil {
         c.JSON(404, gin.H{"error": "Booking not found"})
         return
     }
 
-    // --- 🛡️ NEW SECURITY CHECK STARTS HERE ---
-    
+    // --- 🛡️ SECURITY CHECK: PREVENT DOUBLE BOOKING ---
     // Only run this check if the Dealer is trying to APPROVE the order
     if input.Status == "APPROVED" {
         // Fetch the latest truck status from DB
@@ -78,37 +77,46 @@ func (h *BookingHandler) UpdateStatus(c *gin.Context) {
             return
         }
 
-        // IF TRUCK IS BUSY -> BLOCK THE REQUEST 🛑
+        // 🛑 BLOCK IF BUSY
         if !truck.IsAvailable {
             c.JSON(409, gin.H{"error": "❌ Blocked: This truck is currently IN TRANSIT. Wait for it to complete."})
             return
         }
     }
-    // --- 🛡️ SECURITY CHECK ENDS HERE ---
+    // --- 🛡️ END SECURITY CHECK ---
 
-
-    // 2. Update Status in DB (If we passed the check)
+    // 2. Update Booking Status
     if err := h.repo.UpdateStatus(id, input.Status); err != nil {
         c.JSON(500, gin.H{"error": "Failed to update"})
         return
     }
 
-    // 3. Lock / Unlock Logic (Existing code)
+    // 3. Update Truck Availability (Lock/Unlock)
     if input.Status == "APPROVED" {
+        // Lock the truck (Busy)
         h.truckRepo.UpdateAvailability(booking.TruckID, false)
     } else if input.Status == "REJECTED" || input.Status == "DELIVERED" {
+        // Unlock the truck (Free)
         h.truckRepo.UpdateAvailability(booking.TruckID, true)
     }
 
     c.JSON(200, gin.H{"message": "Status updated successfully"})
 }
-
 func (h *BookingHandler) ClearHistory(c *gin.Context) {
 	if err := h.repo.DeleteAll(); err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to clear history"})
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"message": "Booking history cleared!"})
+}
+
+func (h *BookingHandler) DeleteBooking(c *gin.Context) {
+	id := c.Param("id")
+	if err := h.repo.Delete(id); err != nil {
+		c.JSON(500, gin.H{"error": "Failed to delete shipment"})
+		return
+	}
+	c.JSON(200, gin.H{"message": "Shipment deleted successfully"})
 }
 
 // CancelBooking handles the cancellation request
@@ -132,4 +140,34 @@ func (h *BookingHandler) CancelBooking(c *gin.Context) {
 	h.truckRepo.UpdateAvailability(booking.TruckID, true)
 
 	c.JSON(http.StatusOK, gin.H{"message": "Booking cancelled successfully"})
+}
+func (h *BookingHandler) UpdateBookingDetails(c *gin.Context) {
+    id := c.Param("id")
+    var updates map[string]interface{}
+
+    if err := c.ShouldBindJSON(&updates); err != nil {
+        c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+        return
+    }
+
+    // 1. Fetch current booking to check Status
+    booking, err := h.repo.GetByID(id)
+    if err != nil {
+         c.JSON(http.StatusNotFound, gin.H{"error": "Booking not found"})
+         return
+    }
+
+    // 2. Rule: Can only edit if PENDING
+    if booking.Status != "PENDING" {
+         c.JSON(http.StatusForbidden, gin.H{"error": "Cannot edit a shipment that is already approved or in transit."})
+         return
+    }
+
+    // 3. Perform Update
+    if err := h.repo.UpdateDetails(id, updates); err != nil {
+        c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to update booking"})
+        return
+    }
+
+    c.JSON(http.StatusOK, gin.H{"message": "Booking updated successfully"})
 }
