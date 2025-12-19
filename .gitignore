@@ -1,0 +1,11 @@
+# Go
+/bin
+/dist
+*.exe
+*.o
+.env
+
+# Node/React
+node_modules/
+dist/
+.env.local

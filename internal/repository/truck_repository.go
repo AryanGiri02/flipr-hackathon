@@ -1,0 +1,91 @@
+package repository
+
+import (
+	"context"
+	"flipr-logistics/internal/domain"
+	"time"
+
+	"go.mongodb.org/mongo-driver/bson"
+	"go.mongodb.org/mongo-driver/mongo"
+)
+
+// TruckRepository defines what we can do with Trucks
+type TruckRepository struct {
+	collection *mongo.Collection
+}
+
+// NewTruckRepository creates a new instance of the repository
+func NewTruckRepository(db *mongo.Client) *TruckRepository {
+	// We specifically look at the "trucks" collection in the "flipr_hackathon" database
+	return &TruckRepository{
+		collection: db.Database("flipr_hackathon").Collection("trucks"),
+	}
+}
+
+// Create saves a new truck to the database
+func (r *TruckRepository) Create(truck domain.Truck) error {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+
+	_, err := r.collection.InsertOne(ctx, truck)
+	return err
+}
+
+// FindAllAvailable fetches all trucks that are not busy
+func (r *TruckRepository) FindAllAvailable() ([]domain.Truck, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+
+	// Filter: Find where "is_available" is true
+	filter := bson.M{"is_available": true}
+
+	cursor, err := r.collection.Find(ctx, filter)
+	if err != nil {
+		return nil, err
+	}
+	defer cursor.Close(ctx)
+
+	var trucks []domain.Truck
+	// Decode all results into our slice
+	if err = cursor.All(ctx, &trucks); err != nil {
+		return nil, err
+	}
+
+	return trucks, nil
+}
+// Add this to TruckRepository
+func (r *TruckRepository) GetAll() ([]domain.Truck, error) {
+	cursor, err := r.collection.Find(context.TODO(), bson.D{})
+	if err != nil {
+		return nil, err
+	}
+	var trucks []domain.Truck
+	if err = cursor.All(context.TODO(), &trucks); err != nil {
+		return nil, err
+	}
+	return trucks, nil
+}
+
+// GetByPlate fetches a single truck by its ID (plate number)
+func (r *TruckRepository) GetByPlate(plate string) (*domain.Truck, error) {
+    var truck domain.Truck
+    // Ensure "plate_number" matches your MongoDB field name exactly
+    err := r.collection.FindOne(context.Background(), bson.M{"plate_number": plate}).Decode(&truck)
+    if err != nil {
+        return nil, err
+    }
+    return &truck, nil
+}
+
+func (r *TruckRepository) DeleteAll() error {
+	_, err := r.collection.DeleteMany(context.TODO(), bson.D{})
+	return err
+}
+// UpdateAvailability sets the truck's is_available flag
+func (r *TruckRepository) UpdateAvailability(plateNumber string, isAvailable bool) error {
+    filter := bson.M{"plate_number": plateNumber}
+    update := bson.M{"$set": bson.M{"is_available": isAvailable}}
+
+    _, err := r.collection.UpdateOne(context.Background(), filter, update)
+    return err
+}
