@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import api from '../api';
 
-const DealerInbox = ({ bookings, isReadOnly, refreshBookings, onCancel }) => {
+const DealerInbox = ({ bookings, isReadOnly, refreshBookings,refreshTrucks, onCancel }) => {
   // State for "View Details" Modal
   const [selectedShipment, setSelectedShipment] = useState(null);
 
@@ -18,6 +18,7 @@ const DealerInbox = ({ bookings, isReadOnly, refreshBookings, onCancel }) => {
     try {
       await api.patch(`/bookings/${id}`, { status: newStatus });
       refreshBookings(); 
+      if (refreshTrucks) refreshTrucks();
       if (newStatus === 'DELIVERED') alert("✅ Trip Completed! CO2 Savings Report Generated.");
     } catch (error) {
       alert(error.response?.data?.error || "❌ Error updating status");

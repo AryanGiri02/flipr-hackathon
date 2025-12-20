@@ -7,6 +7,7 @@ import (
 
 	"go.mongodb.org/mongo-driver/bson"
 	"go.mongodb.org/mongo-driver/mongo"
+	"go.mongodb.org/mongo-driver/bson/primitive"
 )
 
 // TruckRepository defines what we can do with Trucks
@@ -87,5 +88,25 @@ func (r *TruckRepository) UpdateAvailability(plateNumber string, isAvailable boo
     update := bson.M{"$set": bson.M{"is_available": isAvailable}}
 
     _, err := r.collection.UpdateOne(context.Background(), filter, update)
+    return err
+}
+// Add this to internal/repository/truck_repository.go
+
+func (r *TruckRepository) DeleteByID(id string) error {
+    objID, err := primitive.ObjectIDFromHex(id)
+    if err != nil { return err }
+
+    _, err = r.collection.DeleteOne(context.TODO(), bson.M{"_id": objID})
+    return err
+}
+
+func (r *TruckRepository) Update(id string, updates map[string]interface{}) error {
+    objID, err := primitive.ObjectIDFromHex(id)
+    if err != nil { return err }
+
+    // Safety: prevent changing the _id
+    delete(updates, "_id")
+
+    _, err = r.collection.UpdateOne(context.TODO(), bson.M{"_id": objID}, bson.M{"$set": updates})
     return err
 }

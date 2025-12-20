@@ -74,3 +74,30 @@ func (h *TruckHandler) GetAllTrucks(c *gin.Context) {
     c.JSON(http.StatusOK, trucks)
 }
 
+// Add this to internal/handler/truck_handler.go
+
+func (h *TruckHandler) DeleteTruck(c *gin.Context) {
+    id := c.Param("id")
+    if err := h.service.DeleteTruck(id); err != nil {
+        c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to delete truck"})
+        return
+    }
+    c.JSON(http.StatusOK, gin.H{"message": "Truck deleted successfully"})
+}
+
+func (h *TruckHandler) UpdateTruck(c *gin.Context) {
+    id := c.Param("id")
+    var updates map[string]interface{}
+    
+    if err := c.ShouldBindJSON(&updates); err != nil {
+        c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid input"})
+        return
+    }
+
+    if err := h.service.UpdateTruck(id, updates); err != nil {
+        c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to update truck"})
+        return
+    }
+    c.JSON(http.StatusOK, gin.H{"message": "Truck updated successfully"})
+}
+

@@ -154,3 +154,13 @@ func (s *TruckService) ClearFleet() error {
 func (s *TruckService) GetAllTrucks() ([]domain.Truck, error) {
     return s.repo.GetAll()
 }
+
+// Add this to internal/service/truck_service.go
+
+func (s *TruckService) DeleteTruck(id string) error {
+    return s.repo.DeleteByID(id)
+}
+
+func (s *TruckService) UpdateTruck(id string, updates map[string]interface{}) error {
+    return s.repo.Update(id, updates)
+}

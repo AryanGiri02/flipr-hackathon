@@ -3,7 +3,7 @@ import api from './api';
 import './App.css'
 import { SAMPLE_FLEET } from './data/fleet';
 import { getRealDistance } from './data/distanceMatrix';
-
+import TruckFleet from './components/TruckFleet'; 
 // COMPONENTS
 import LoginScreen from './components/LoginScreen'
 import DealerInbox from './components/DealerInbox'
@@ -32,6 +32,7 @@ function App() {
 
   useEffect(() => {
     if (userRole) fetchBookings();
+    if (userRole === 'dealer') fetchTrucks();
   }, [userRole]);
 
   // Add this near your other useEffects
@@ -64,6 +65,13 @@ function App() {
   inTransit: bookings.filter(b => b.status === 'IN_TRANSIT').length
 };
 
+const [trucks, setTrucks] = useState([]); // <--- Add this new state
+
+const fetchTrucks = () => {
+    api.get('/trucks')
+      .then(res => setTrucks(res.data || []))
+      .catch(err => console.error("Failed to fetch fleet", err));
+  };
   // --- API HELPERS ---
   const fetchBookings = () => {
     const token = localStorage.getItem('token'); // Get the token saved during login
@@ -254,9 +262,37 @@ function App() {
           <div style={{ marginBottom: '20px' }}>
             <button onClick={handleLoadDemoData} className="btn-secondary">📥 Reset & Import Demo Fleet</button>
           </div>
+          
           <div className="grid">
-            <AddTruckForm truck={truck} setTruck={setTruck} handleAddTruck={handleAddTruck} />
-            <DealerInbox bookings={bookings} refreshBookings={fetchBookings} isReadOnly={false} />
+            {/* LEFT COLUMN: Truck Management (Add + List) */}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+                
+                {/* 1. Add New Truck */}
+                <AddTruckForm 
+                    truck={truck} 
+                    setTruck={setTruck} 
+                    handleAddTruck={async (e) => {
+                        await handleAddTruck(e);
+                        fetchTrucks(); // Refresh list immediately after adding
+                    }} 
+                />
+
+                {/* 2. My Fleet List (Edit/Delete) */}
+                <TruckFleet 
+                    trucks={trucks} 
+                    refreshTrucks={fetchTrucks} 
+                />
+            </div>
+
+            {/* RIGHT COLUMN: Order Management */}
+            <div>
+                <DealerInbox 
+                    bookings={bookings} 
+                    refreshBookings={fetchBookings}
+                    refreshTrucks={fetchTrucks} 
+                    isReadOnly={false} 
+                />
+            </div>
           </div>
         </>
       )}

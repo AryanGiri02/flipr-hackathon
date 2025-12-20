@@ -74,6 +74,9 @@ func main() {
 		// (GET /bookings is handled in common now)
 		dealer.PATCH("/bookings/:id", bookingHandler.UpdateStatus)
 		dealer.DELETE("/bookings", bookingHandler.ClearHistory)
+
+		dealer.DELETE("/trucks/:id", truckHandler.DeleteTruck) // Delete Single Truck
+        dealer.PUT("/trucks/:id", truckHandler.UpdateTruck)    // Update Truck Details
 	}
 
 	// --- WAREHOUSE ONLY ---
