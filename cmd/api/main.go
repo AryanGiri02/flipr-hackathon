@@ -28,8 +28,9 @@ func main() {
 
 	// 2. SETUP LAYERS
 	truckRepo := repository.NewTruckRepository(client)
+	searchRepo := repository.NewSearchRepository(client)
 	truckService := service.NewTruckService(truckRepo)
-	truckHandler := handler.NewTruckHandler(truckService)
+	truckHandler := handler.NewTruckHandler(truckService,searchRepo)
 
 	bookingRepo := repository.NewBookingRepository(client.Database("flipr-logistics"))
 	userRepo := repository.NewUserRepository(client.Database("flipr-logistics"))

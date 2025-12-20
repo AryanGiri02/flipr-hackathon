@@ -2,8 +2,10 @@ package handler
 
 import (
 	"flipr-logistics/internal/domain"
+	"flipr-logistics/internal/repository"
 	"flipr-logistics/internal/service"
 	"net/http"
+	"time"
 
 	"github.com/gin-gonic/gin"
 )
@@ -11,11 +13,15 @@ import (
 // TruckHandler holds the service needed to do the work
 type TruckHandler struct {
 	service *service.TruckService
+	searchRepo *repository.SearchRepository
 }
 
 // NewTruckHandler creates the handler
-func NewTruckHandler(s *service.TruckService) *TruckHandler {
-	return &TruckHandler{service: s}
+func NewTruckHandler(s *service.TruckService, sr *repository.SearchRepository) *TruckHandler {
+	return &TruckHandler{
+		service:    s,
+		searchRepo: sr,
+	}
 }
 
 // CreateTruck handles POST /trucks
@@ -54,6 +60,21 @@ func (h *TruckHandler) Optimize(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Optimization failed"})
 		return
 	}
+	go func() {
+		totalWeight := 0.0
+		for _, item := range shipment.Items {
+			totalWeight += item.Weight * float64(item.Quantity)
+		}
+
+		logEntry := domain.SearchLog{
+			Origin:      shipment.Origin,
+			Destination: shipment.Destination,
+			ItemCount:   len(shipment.Items),
+			TotalWeight: totalWeight,
+			Timestamp:   time.Now(),
+		}
+		_ = h.searchRepo.LogSearch(logEntry)
+	}()
 
 	// 3. Return the best matches
 	c.JSON(http.StatusOK, gin.H{"matches": matches})
