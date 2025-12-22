@@ -1,97 +1,99 @@
-# 🧠 Flipr Logistics Project
 
-Flipr Logistics is a comprehensive logistics management system designed to optimize truck operations, automate booking schedules, and provide real-time fleet analytics. The project aims to bridge the gap between Warehouse Managers and Fleet Dealers with a seamless, full-stack solution. 🚚
+# 🚛 Flipr Logistics - Intelligent Fleet Management System
+
+**Flipr Logistics** is a full-stack automated supply chain platform designed to bridge the gap between Warehouse Managers and Fleet Dealers. It features a real-time "Watchdog" engine that automates trip scheduling, conflict detection, and status transitions without manual intervention.
+
+---
+
+## 🌐 Live Demo
+**Try the App here:** 👉 **[CLICK TO OPEN APP](https://flipr-hackathon-aihd0fcq9-aryans-projects-d431b50f.vercel.app/)**
+
+![Status](https://img.shields.io/badge/Status-Deployed-success)
+![Stack](https://img.shields.io/badge/Tech-Go%20%7C%20React%20%7C%20MongoDB-blue)
 
 ## 🚀 Features
 
-The key features of the Flipr Logistics project include:
+### 🏭 For Warehouse Managers
+* **Smart Routing Engine:** Calculates precise distances and estimated costs using OSRM logic.
+* **Heuristic Fleet Optimization:** Recommends the perfect truck using a **Weighted Scoring Algorithm** (25% Utilization, 25% Cost, 25% Speed, 25% Eco-Friendliness).
+* **Visual Analytics:** Real-time dashboard tracking fleet utilization, total shipments, and optimization success rates.
 
-* **🚛 Truck Management**: Comprehensive CRUD operations to manage fleet inventory, status, and specifications.
-* **📅 Booking Management**: End-to-end booking lifecycle management (Create, Read, Update, Cancel) with conflict detection.
-* **🔐 Authentication**: Secure user access with Sign-up/Login functionality using JSON Web Tokens (JWT).
-* **🧠 Heuristic Optimization**: Intelligent truck recommendation engine using a **Weighted Scoring Algorithm** (25% Utilization, 25% Cost, 25% Speed, 25% Eco) to select the best vehicle for a shipment.
-* **🤖 Watchdog Scheduler**: An automated background service that handles real-time status transitions (`Approved` → `In Transit` → `Delivered`) without manual intervention.
-* **⚡ Smart Caching**: Optimization results are cached in-memory to reduce database load and improve response times.
+### 🚚 For Fleet Dealers
+* **Automated "Watchdog" Scheduler:** A background Go routine that acts as an autopilot:
+    * `APPROVED` ➝ `IN_TRANSIT` (Triggers automatically at Start Time)
+    * `IN_TRANSIT` ➝ `DELIVERED` (Triggers automatically when Deadline is met)
+* **Conflict Prevention:** Intelligent overlap detection prevents double-booking trucks for intersecting time slots.
+* **Fleet Control:** Digital garage to add/remove trucks and monitor live availability statuses (Busy/Available).
 
-## 🛠️ Tech Stack
+---
 
-The project utilizes the following technologies:
+## 🛠️ Tech Stack & Deployment
 
-* **Frontend**: React.js, Vite, CSS Modules.
-* **Backend**: Go (Golang), Gin Gonic Framework.
-* **Database**: MongoDB (NoSQL).
-* **Authentication**: JSON Web Tokens (JWT).
-* **Architecture**: Modular Monolith (Service-Repository Pattern).
+* **Frontend:** React.js + Vite (Deployed on **Vercel**)
+* **Backend:** Go (Golang) + Gin Gonic (Deployed on **Render**)
+* **Database:** MongoDB Atlas (Cloud)
+* **Auth:** JSON Web Tokens (JWT)
 
-## 📦 Installation
+---
 
-To set up the project locally, follow these steps:
+## 🏃 Run Locally (Optional)
+
+If you want to run the code on your own machine instead of the live link, follow these steps.
 
 ### Prerequisites
-* [Go](https://go.dev/) (v1.19 or later)
-* [Node.js](https://nodejs.org/) (v16 or later)
-* [MongoDB](https://www.mongodb.com/try/download/community) (Running locally on `localhost:27017`)
+* [Go](https://go.dev/) (v1.19+)
+* [Node.js](https://nodejs.org/) (v16+)
+* [MongoDB](https://www.mongodb.com/try/download/community) (Running locally or use Atlas URI)
 
-### Installation Steps
+### 1. Setup Backend
+```bash
+git clone [https://github.com/your-repo/flipr-logistics.git](https://github.com/your-repo/flipr-logistics.git)
+cd flipr-logistics
 
-1.  **Clone the repository:**
-    ```bash
-    git clone [https://github.com/your-repo/flipr-logistics.git](https://github.com/your-repo/flipr-logistics.git)
-    ```
+go mod tidy               # Install Go dependencies
+go run cmd/api/main.go    # Start Server (http://localhost:8080)
 
-2.  **Navigate to the project directory:**
-    ```bash
-    cd flipr-logistics
-    ```
+```
 
-3.  **Setup Backend (Go):**
-    ```bash
-    go mod tidy                 # Install Go dependencies
-    go run cmd/api/main.go      # Start the Backend Server
-    ```
-    *Server starts at `http://localhost:8080`*
+### 2. Setup Frontend
 
-4.  **Setup Frontend (React):**
-    Open a new terminal and navigate to the `web` folder:
-    ```bash
-    cd web
-    npm install                 # Install Node dependencies
-    npm run dev                 # Start the Frontend Server
-    ```
-    *App runs at `http://localhost:5173` (Vite Default)*
+Open a new terminal:
 
-## 💻 Usage
+bash
+cd web
+npm install               # Install Node dependencies
+npm run dev               # Start Client (http://localhost:5173)
 
-To use the application:
+## 💻 Usage Guide
 
-1.  Open your browser and navigate to `http://localhost:5173`.
-2.  **Log in** as a `Warehouse Manager` to search for trucks and create bookings.
-3.  **Log in** as a `Dealer` to approve requests and manage your fleet.
-4.  Watch the backend terminal to see the **Watchdog** automatically update trip statuses in real-time.
+1. **Login as Warehouse Manager:**
+* Search for a route (e.g., Delhi to Mumbai).
+* View optimized truck recommendations and book a vehicle.
+
+
+2. **Login as Dealer:**
+* Approve incoming booking requests in the "Order Inbox".
+* Monitor your fleet's status in the "Garage".
+
+
+3. **Real-Time Updates:**
+* The "Watchdog" service automatically updates trip statuses.
+* Watch the dashboard to see trucks go from `Available` ➝ `Busy` ➝ `Available` automatically.
+
 
 ## 📂 Project Structure
 
-```text
-.
-├── cmd
-│   └── api
-│       └── main.go           # Application Entry Point
-├── internal
-│   ├── config
-│   │   └── constants.go      # App Configuration & Weights
-│   ├── domain                # Data Models (Truck, Booking, User)
-│   ├── handler               # HTTP Controllers (Auth, Truck, Booking)
-│   ├── repository            # Database Access Layer (MongoDB)
-│   └── service
-│       ├── optimizer_logic.go # Scoring Algorithm (Heuristic)
-│       └── truck_service.go   # Business Logic & Caching
-├── web                       # Frontend Application
-│   ├── public
-│   ├── src
-│   │   ├── components        # React Components (FleetResults, Forms)
-│   │   ├── data              # Static Data & Distance Matrix
-│   │   ├── App.jsx           # Main Frontend Component
-│   │   └── main.jsx          # React Entry Point
-│   └── vite.config.js        # Vite Configuration
-├── go.mod                    # Go Module Definition
-└── README.md                 # Project Documentation
+├── cmd/api/main.go           # 🚀 Entry Point & Watchdog Scheduler
+├── internal/
+│   ├── domain/               # 📦 Data Models (Truck, Booking, User)
+│   ├── service/              # 🧠 Core Logic (Optimizer, Pricing)
+│   ├── repository/           # 🗄️ Database Queries
+│   └── handler/              # 🎮 API Controllers
+├── web/                      # 🎨 React Frontend
+│   ├── src/components/       # UI Components
+│   └── src/api.js            # API Connection (Auto-detects Cloud/Local)
+└── go.mod                    # Backend Dependencies
+
+## 🛡️ License
+
+Developed for the Flipr Hackathon.
