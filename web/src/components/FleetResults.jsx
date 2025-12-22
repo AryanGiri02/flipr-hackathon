@@ -44,7 +44,7 @@ const FleetResults = ({ matches, lastSearch, handleBook }) => {
     calculateArrival(localISOTime, dist, []);
 
     try {
-      const response = await fetch(`http://localhost:8080/trucks/${truck.plate_number}/schedule`);
+      const response = await fetch(`https://flipr-hackathon-bbfm.onrender.com/trucks/${truck.plate_number}/schedule`);
       if (response.ok) {
         const data = await response.json();
         const safeSchedule = Array.isArray(data) ? data : [];
