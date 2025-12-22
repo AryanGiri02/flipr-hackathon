@@ -1,10 +1,10 @@
 import axios from 'axios';
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8080';
 
 const api = axios.create({
-  baseURL: 'http://localhost:8080'
+  baseURL: API_URL
 });
 
-// Automatically add the token to every request if it exists
 api.interceptors.request.use((config) => {
   const token = localStorage.getItem('token');
   if (token) {

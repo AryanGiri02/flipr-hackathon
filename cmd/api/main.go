@@ -49,10 +49,10 @@ func main() {
 	r := gin.Default()
 
 	config := cors.DefaultConfig()
-	config.AllowOrigins = []string{"http://localhost:5173"}
-	config.AllowMethods = []string{"GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"}
-	config.AllowHeaders = []string{"Origin", "Content-Length", "Content-Type", "Authorization"}
-	r.Use(cors.New(config))
+    config.AllowAllOrigins = true 
+    config.AllowMethods = []string{"GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"}
+    config.AllowHeaders = []string{"Origin", "Content-Length", "Content-Type", "Authorization"}
+    r.Use(cors.New(config))
 
 	// --- PUBLIC ROUTES ---
 	r.POST("/signup", authHandler.Signup)
@@ -105,9 +105,16 @@ func main() {
 		warehouse.DELETE("/bookings/:id", bookingHandler.DeleteBooking)
 	}
 
-	log.Println("🚀 Server running on http://localhost:8080")
-	startBackgroundScheduler(client)
-	r.Run(":8080")
+	port := os.Getenv("PORT")
+    if port == "" {
+        port = "8080"
+    }
+
+	log.Println("🚀 Server running on port " + port)
+    startBackgroundScheduler(client)
+    
+    // Listen on 0.0.0.0 (required for Render)
+    r.Run("0.0.0.0:" + port)
 }
 
 // Background Task: Auto-updates statuses based on Time
