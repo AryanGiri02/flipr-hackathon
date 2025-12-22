@@ -46,7 +46,6 @@ const ShipmentForm = ({ shipment, setShipment, handleOptimize }) => {
                         {CITIES.map(city => <option key={city} value={city}>{city}</option>)}
                     </select>
                 </div>
-                <input type="date" value={shipment.deadline} onChange={e => setShipment({ ...shipment, deadline: e.target.value })} required />
 
                 <div className="items-section">
                     <h3 style={{ fontSize: '1rem', marginBottom: '10px', color: '#aaa' }}>📦 Cargo Details</h3>

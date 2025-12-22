@@ -7,6 +7,7 @@ import (
 
 	"go.mongodb.org/mongo-driver/bson"
 	"go.mongodb.org/mongo-driver/mongo"
+	"go.mongodb.org/mongo-driver/bson/primitive"
 )
 
 // TruckRepository defines what we can do with Trucks
@@ -88,4 +89,42 @@ func (r *TruckRepository) UpdateAvailability(plateNumber string, isAvailable boo
 
     _, err := r.collection.UpdateOne(context.Background(), filter, update)
     return err
+}
+// Add this to internal/repository/truck_repository.go
+
+func (r *TruckRepository) DeleteByID(id string) error {
+    objID, err := primitive.ObjectIDFromHex(id)
+    if err != nil { return err }
+
+    _, err = r.collection.DeleteOne(context.TODO(), bson.M{"_id": objID})
+    return err
+}
+
+func (r *TruckRepository) Update(id string, updates map[string]interface{}) error {
+    objID, err := primitive.ObjectIDFromHex(id)
+    if err != nil { return err }
+
+    // Safety: prevent changing the _id
+    delete(updates, "_id")
+
+    _, err = r.collection.UpdateOne(context.TODO(), bson.M{"_id": objID}, bson.M{"$set": updates})
+    return err
+}
+
+// GetByID finds a truck by its MongoDB ObjectID
+func (r *TruckRepository) GetByID(id string) (*domain.Truck, error) {
+    // 1. Convert string ID to MongoDB ObjectID
+    objID, err := primitive.ObjectIDFromHex(id)
+    if err != nil {
+        return nil, err // Return error if ID format is invalid
+    }
+
+    // 2. Find the document
+    var truck domain.Truck
+    err = r.collection.FindOne(context.Background(), bson.M{"_id": objID}).Decode(&truck)
+    if err != nil {
+        return nil, err
+    }
+
+    return &truck, nil
 }

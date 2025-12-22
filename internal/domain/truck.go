@@ -1,5 +1,7 @@
 package domain
 
+import "time"
+
 // Dimensions represents physical size in meters
 type Dimensions struct {
 	Length float64 `bson:"length" json:"length"`
@@ -25,4 +27,5 @@ type Truck struct {
 	CostPerKm    float64    `bson:"cost_per_km" json:"cost_per_km"` // Base cost
 	
 	IsAvailable  bool       `bson:"is_available" json:"is_available"`
+	AvailableFrom  time.Time `bson:"available_from" json:"available_from"`
 }

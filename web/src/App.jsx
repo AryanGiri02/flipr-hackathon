@@ -1,9 +1,9 @@
 import { useState, useEffect } from 'react'
-import axios from 'axios'
+import api from './api';
 import './App.css'
 import { SAMPLE_FLEET } from './data/fleet';
 import { getRealDistance } from './data/distanceMatrix';
-
+import TruckFleet from './components/TruckFleet'; 
 // COMPONENTS
 import LoginScreen from './components/LoginScreen'
 import DealerInbox from './components/DealerInbox'
@@ -32,19 +32,25 @@ function App() {
 
   useEffect(() => {
     if (userRole) fetchBookings();
+    if (userRole === 'dealer') fetchTrucks();
   }, [userRole]);
 
   // Add this near your other useEffects
-useEffect(() => {
-  if (!userRole) return;
+  useEffect(() => {
+    if (!userRole) return;
 
-  // Poll for updates every 2 seconds
-  const interval = setInterval(() => {
-    fetchBookings();
-  }, 2000);
+    const interval = setInterval(() => {
+      fetchBookings(); // Refresh Orders
+      
+      // ✅ FIX: Also refresh the Fleet List if I am a Dealer
+      // This makes the "Available / In Transit" badge update live!
+      if (userRole === 'dealer') {
+          fetchTrucks(); 
+      }
+    }, 2000);
 
-  return () => clearInterval(interval); // Cleanup on unmount
-}, [userRole]); // Re-run if login state changes
+    return () => clearInterval(interval);
+  }, [userRole]);// Re-run if login state changes
 
   const handleLogout = () => {
     localStorage.removeItem('token');
@@ -54,18 +60,40 @@ useEffect(() => {
     setBookings([]);
   };
 
+  // Inside App()
+  const metrics = {
+  total: bookings.length,
+  // Optimization Rate = % of shipments that aren't 'PENDING' or 'CANCELLED'
+  optRate: bookings.length > 0 
+    ? ((bookings.filter(b => b.status !== 'PENDING' && b.status !== 'CANCELLED').length / bookings.length) * 100).toFixed(0) 
+    : 0,
+  inTransit: bookings.filter(b => b.status === 'IN_TRANSIT').length
+};
+
+const [trucks, setTrucks] = useState([]); // <--- Add this new state
+
+const fetchTrucks = () => {
+    api.get('/trucks')
+      .then(res => setTrucks(res.data || []))
+      .catch(err => console.error("Failed to fetch fleet", err));
+  };
   // --- API HELPERS ---
   const fetchBookings = () => {
-    axios.get('http://localhost:8080/bookings')
+    const token = localStorage.getItem('token'); // Get the token saved during login
+
+    api.get('/bookings')
       .then(res => setBookings(res.data || []))
-      .catch(err => console.error(err));
+      .catch(err => {
+        console.error(err);
+        if (err.response?.status === 401) handleLogout(); // Logout if token is expired/invalid
+      });
   };
 
   // --- HANDLERS (Logic stays here) ---
   const handleCancelBooking = async (id) => {
     if (!window.confirm("Are you sure you want to cancel this booking?")) return;
     try {
-      const res = await axios.patch(`http://localhost:8080/bookings/${id}/cancel`);
+      const res = await api.patch(`/bookings/${id}/cancel`);
       alert("✅ " + res.data.message);
       fetchBookings();
     } catch (error) {
@@ -76,10 +104,10 @@ useEffect(() => {
   const handleLoadDemoData = async () => {
     setMessage("🧹 Cleaning old data...")
     try {
-      await axios.delete('http://localhost:8080/trucks')
+      await api.delete('/trucks')
       setMessage("⏳ Importing fresh fleet...")
       for (const truck of SAMPLE_FLEET) {
-        await axios.post('http://localhost:8080/trucks', { ...truck, dimensions: { length: truck.length, width: truck.width, height: truck.height }, is_available: true })
+        await api.post('/trucks', { ...truck, dimensions: { length: truck.length, width: truck.width, height: truck.height }, is_available: true })
       }
       setMessage("✅ Fleet Reset & Ready!")
     } catch (error) { setMessage("❌ Error during import.") }
@@ -88,7 +116,7 @@ useEffect(() => {
   const handleAddTruck = async (e) => {
     e.preventDefault()
     try {
-      await axios.post('http://localhost:8080/trucks', {
+      await api.post('/trucks', {
         plate_number: truck.plate_number,
         max_weight: Number(truck.max_weight),
         dimensions: { length: Number(truck.length), width: Number(truck.width), height: Number(truck.height) },
@@ -106,9 +134,12 @@ useEffect(() => {
     e.preventDefault()
     if (shipment.items.length === 0 || !shipment.items[0].weight) { setMessage("⚠️ Cargo is empty!"); return; }
     setMessage("🔄 Optimizing...");
+
+    const safeDeadline = new Date();
+      safeDeadline.setDate(safeDeadline.getDate() + 7);
     try {
       const formattedItems = shipment.items.map(item => ({ description: item.description, length: Number(item.length), width: Number(item.width), height: Number(item.height), weight: Number(item.weight), quantity: Number(item.quantity) }))
-      const res = await axios.post('http://localhost:8080/optimize', { origin: shipment.origin, destination: shipment.destination, deadline: new Date(shipment.deadline), items: formattedItems })
+      const res = await api.post('/optimize', { origin: shipment.origin, destination: shipment.destination, deadline: safeDeadline.toISOString(), items: formattedItems })
 
       const uniqueMatches = Object.values((res.data.matches || []).reduce((acc, match) => { if (!acc[match.truck.plate_number]) acc[match.truck.plate_number] = match; return acc; }, {}));
       setMatches(uniqueMatches)
@@ -117,31 +148,87 @@ useEffect(() => {
     } catch (error) { setMessage('❌ Error: Optimization failed') }
   }
 
+  const handleDeleteShipment = async (id) => {
+    if (!window.confirm("Permanently delete this shipment record?")) return;
+    try {
+      await api.delete(`/bookings/${id}`); // Ensure you have this route in main.go
+      alert("🗑️ Shipment Deleted");
+      fetchBookings();
+    } catch (error) {
+      alert("❌ Error deleting shipment");
+    }
+  };
+  const handleDeleteBooking = async (id) => {
+    if (!window.confirm("Permanently delete this shipment record?")) return;
+    try {
+        await api.delete(`/bookings/${id}`);
+        alert("🗑️ Shipment Deleted");
+        fetchBookings();
+    } catch (error) {
+        alert("❌ Error: " + (error.response?.data?.error || "Failed to delete"));
+    }
+};
+
   const handleBook = async (match) => {
-    if (bookings.some(b => b.truck_id === match.truck.plate_number && b.status === 'PENDING')) { alert("⚠️ Already booked!"); return; }
+
+    const smartDetails = match.bookingDetails || {}; 
+    const bookingStartTime = smartDetails.startTime || new Date().toISOString();
+    const bookingDeadline = smartDetails.endTime || null;
+    // if (bookings.some(b => b.truck_id === match.truck.plate_number && b.status === 'PENDING')) { 
+    //     alert("⚠️ Already booked!"); return; 
+    // }
 
     const distanceKm = getRealDistance(shipment.origin, shipment.destination);
     const calculatedPrice = distanceKm * match.truck.cost_per_km;
-    const formattedItems = shipment.items.map(item => ({ description: item.description, length: Number(item.length), width: Number(item.width), height: Number(item.height), weight: Number(item.weight), quantity: Number(item.quantity) }));
+    
+    // Parse items to numbers
+    const formattedItems = shipment.items.map(item => ({
+        description: item.description,
+        length: Number(item.length),
+        width: Number(item.width),
+        height: Number(item.height),
+        weight: Number(item.weight),
+        quantity: Number(item.quantity)
+    }));
+
+    // Calculate Totals (Task 3 requirement)
+    const totalWeight = formattedItems.reduce((sum, item) => sum + (item.weight * item.quantity), 0);
+    const totalVolume = formattedItems.reduce((sum, item) => sum + (item.length * item.width * item.height * item.quantity), 0);
 
     try {
-      await axios.post('http://localhost:8080/bookings', {
-        truck_id: match.truck.plate_number,
-        truck_plate: match.truck.plate_number,
-        origin: shipment.origin,
-        destination: shipment.destination,
-        total_price: calculatedPrice,
-        items: formattedItems,
-        total_weight: formattedItems.reduce((sum, item) => sum + (item.weight * item.quantity), 0),
-        status: "PENDING"
-      });
-      alert(`✅ Sent to Dealer!`);
-      fetchBookings();
-    } catch (error) { alert("❌ Booking Failed: " + (error.response?.data?.error || error.message)); }
-  };
+        await api.post('/bookings', {
+            truck_id: match.truck.plate_number,
+            truck_plate: match.truck.plate_number,
+            origin: shipment.origin,
+            destination: shipment.destination,
+            total_price: calculatedPrice,
+            items: formattedItems,
+            total_weight: totalWeight,
+            total_volume: totalVolume, // Send Volume
+            status: "PENDING",
+            start_time: bookingStartTime, 
+            deadline: bookingDeadline
+        });
+        alert(`✅ Sent to Dealer!`);
+        fetchBookings();
+    } catch (error) {
+        alert("❌ Booking Failed: " + (error.response?.data?.error || error.message));
+    }
+};
+
 
   // --- RENDER ---
   if (!userRole) return <LoginScreen onLogin={setUserRole} />;
+
+  // Add this logic before the return statement
+  const totalShipments = bookings.length;
+  const completedShipments = bookings.filter(b => b.status === 'DELIVERED').length;
+  const activeShipments = bookings.filter(b => b.status === 'IN_TRANSIT' || b.status === 'APPROVED').length;
+
+  // Optimization %: For the demo, we calculate how many bookings resulted in an 'Approved' state
+  const optimizationRate = totalShipments > 0
+    ? ((bookings.filter(b => b.status !== 'PENDING' && b.status !== 'CANCELLED').length / totalShipments) * 100).toFixed(0)
+    : 0;
 
   return (
     <div className="container">
@@ -161,10 +248,26 @@ useEffect(() => {
             <ShipmentForm shipment={shipment} setShipment={setShipment} handleOptimize={handleOptimize} />
 
             <div className="card">
-              <DealerInbox bookings={bookings} isReadOnly={true} onCancel={handleCancelBooking} />
+              <DealerInbox bookings={bookings} isReadOnly={true} onCancel={handleCancelBooking} refreshBookings={fetchBookings}/>
             </div>
           </div>
           <FleetResults matches={matches} lastSearch={lastSearch} handleBook={handleBook} />
+
+          {/* METRICS BAR */}
+          <div className="metrics-grid" style={{ display: 'flex', gap: '20px', marginBottom: '20px' }}>
+            <div className="card" style={{ flex: 1, textAlign: 'center' }}>
+              <h3>📦 Total Shipments</h3>
+              <p style={{ fontSize: '2em', fontWeight: 'bold' }}>{metrics.total}</p>
+            </div>
+            <div className="card" style={{ flex: 1, textAlign: 'center' }}>
+              <h3>📈 Active Orders %</h3>
+              <p style={{ fontSize: '2em', fontWeight: 'bold', color: '#10b981' }}>{metrics.optRate}%</p>
+            </div>
+            <div className="card" style={{ flex: 1, textAlign: 'center' }}>
+              <h3>🚚 In Transit</h3>
+              <p style={{ fontSize: '2em', fontWeight: 'bold', color: '#3b82f6' }}>{metrics.inTransit}</p>
+            </div>
+          </div>
         </>
       )}
 
@@ -174,9 +277,37 @@ useEffect(() => {
           <div style={{ marginBottom: '20px' }}>
             <button onClick={handleLoadDemoData} className="btn-secondary">📥 Reset & Import Demo Fleet</button>
           </div>
+          
           <div className="grid">
-            <AddTruckForm truck={truck} setTruck={setTruck} handleAddTruck={handleAddTruck} />
-            <DealerInbox bookings={bookings} refreshBookings={fetchBookings} isReadOnly={false} />
+            {/* LEFT COLUMN: Truck Management (Add + List) */}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+                
+                {/* 1. Add New Truck */}
+                <AddTruckForm 
+                    truck={truck} 
+                    setTruck={setTruck} 
+                    handleAddTruck={async (e) => {
+                        await handleAddTruck(e);
+                        fetchTrucks(); // Refresh list immediately after adding
+                    }} 
+                />
+
+                {/* 2. My Fleet List (Edit/Delete) */}
+                <TruckFleet 
+                    trucks={trucks} 
+                    refreshTrucks={fetchTrucks} 
+                />
+            </div>
+
+            {/* RIGHT COLUMN: Order Management */}
+            <div>
+                <DealerInbox 
+                    bookings={bookings} 
+                    refreshBookings={fetchBookings}
+                    refreshTrucks={fetchTrucks} 
+                    isReadOnly={false} 
+                />
+            </div>
           </div>
         </>
       )}
