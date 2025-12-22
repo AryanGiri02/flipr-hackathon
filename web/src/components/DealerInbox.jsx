@@ -156,12 +156,12 @@ const DealerInbox = ({ bookings, isReadOnly, refreshBookings,refreshTrucks, onCa
                                         <button onClick={() => handleStatus(b.id, 'REJECTED')} title="Reject" style={{backgroundColor: '#ef4444', border:'none', color:'white', padding:'5px 10px', borderRadius:'4px', cursor:'pointer'}}>✕</button>
                                     </>
                                 )}
-                                {b.status === 'APPROVED' && (
+                                {/* {b.status === 'APPROVED' && (
                                         <button onClick={() => handleStatus(b.id, 'IN_TRANSIT')} style={{backgroundColor: '#3b82f6', border:'none', color:'white', padding:'5px 10px', borderRadius:'4px', cursor:'pointer'}}>Start Trip</button>
                                 )}
                                 {b.status === 'IN_TRANSIT' && (
                                         <button onClick={() => handleStatus(b.id, 'DELIVERED')} style={{backgroundColor: '#f59e0b', border:'none', color:'white', padding:'5px 10px', borderRadius:'4px', cursor:'pointer'}}>Complete</button>
-                                )}
+                                )} */}
                             </>
                         )}
                     </div>

@@ -39,13 +39,18 @@ function App() {
   useEffect(() => {
     if (!userRole) return;
 
-    // Poll for updates every 2 seconds
     const interval = setInterval(() => {
-      fetchBookings();
+      fetchBookings(); // Refresh Orders
+      
+      // ✅ FIX: Also refresh the Fleet List if I am a Dealer
+      // This makes the "Available / In Transit" badge update live!
+      if (userRole === 'dealer') {
+          fetchTrucks(); 
+      }
     }, 2000);
 
-    return () => clearInterval(interval); // Cleanup on unmount
-  }, [userRole]); // Re-run if login state changes
+    return () => clearInterval(interval);
+  }, [userRole]);// Re-run if login state changes
 
   const handleLogout = () => {
     localStorage.removeItem('token');
@@ -129,9 +134,12 @@ const fetchTrucks = () => {
     e.preventDefault()
     if (shipment.items.length === 0 || !shipment.items[0].weight) { setMessage("⚠️ Cargo is empty!"); return; }
     setMessage("🔄 Optimizing...");
+
+    const safeDeadline = new Date();
+      safeDeadline.setDate(safeDeadline.getDate() + 7);
     try {
       const formattedItems = shipment.items.map(item => ({ description: item.description, length: Number(item.length), width: Number(item.width), height: Number(item.height), weight: Number(item.weight), quantity: Number(item.quantity) }))
-      const res = await api.post('/optimize', { origin: shipment.origin, destination: shipment.destination, deadline: new Date(shipment.deadline), items: formattedItems })
+      const res = await api.post('/optimize', { origin: shipment.origin, destination: shipment.destination, deadline: safeDeadline.toISOString(), items: formattedItems })
 
       const uniqueMatches = Object.values((res.data.matches || []).reduce((acc, match) => { if (!acc[match.truck.plate_number]) acc[match.truck.plate_number] = match; return acc; }, {}));
       setMatches(uniqueMatches)
@@ -162,9 +170,13 @@ const fetchTrucks = () => {
 };
 
   const handleBook = async (match) => {
-    if (bookings.some(b => b.truck_id === match.truck.plate_number && b.status === 'PENDING')) { 
-        alert("⚠️ Already booked!"); return; 
-    }
+
+    const smartDetails = match.bookingDetails || {}; 
+    const bookingStartTime = smartDetails.startTime || new Date().toISOString();
+    const bookingDeadline = smartDetails.endTime || null;
+    // if (bookings.some(b => b.truck_id === match.truck.plate_number && b.status === 'PENDING')) { 
+    //     alert("⚠️ Already booked!"); return; 
+    // }
 
     const distanceKm = getRealDistance(shipment.origin, shipment.destination);
     const calculatedPrice = distanceKm * match.truck.cost_per_km;
@@ -193,7 +205,9 @@ const fetchTrucks = () => {
             items: formattedItems,
             total_weight: totalWeight,
             total_volume: totalVolume, // Send Volume
-            status: "PENDING"
+            status: "PENDING",
+            start_time: bookingStartTime, 
+            deadline: bookingDeadline
         });
         alert(`✅ Sent to Dealer!`);
         fetchBookings();
@@ -201,6 +215,7 @@ const fetchTrucks = () => {
         alert("❌ Booking Failed: " + (error.response?.data?.error || error.message));
     }
 };
+
 
   // --- RENDER ---
   if (!userRole) return <LoginScreen onLogin={setUserRole} />;

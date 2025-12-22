@@ -13,4 +13,7 @@ type Booking struct {
 	TotalPrice   float64   `json:"total_price" bson:"total_price"` // Estimated Cost
 	Status       string    `json:"status" bson:"status"`           // PENDING, APPROVED, COMPLETED
 	BookingDate  time.Time `json:"booking_date" bson:"booking_date"`
+	StartTime        time.Time `bson:"start_time" json:"start_time"`
+	EndTime          time.Time `bson:"end_time" json:"end_time"`
+	Deadline         time.Time `bson:"deadline" json:"deadline"`
 }

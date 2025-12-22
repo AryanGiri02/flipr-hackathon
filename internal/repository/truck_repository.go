@@ -110,3 +110,21 @@ func (r *TruckRepository) Update(id string, updates map[string]interface{}) erro
     _, err = r.collection.UpdateOne(context.TODO(), bson.M{"_id": objID}, bson.M{"$set": updates})
     return err
 }
+
+// GetByID finds a truck by its MongoDB ObjectID
+func (r *TruckRepository) GetByID(id string) (*domain.Truck, error) {
+    // 1. Convert string ID to MongoDB ObjectID
+    objID, err := primitive.ObjectIDFromHex(id)
+    if err != nil {
+        return nil, err // Return error if ID format is invalid
+    }
+
+    // 2. Find the document
+    var truck domain.Truck
+    err = r.collection.FindOne(context.Background(), bson.M{"_id": objID}).Decode(&truck)
+    if err != nil {
+        return nil, err
+    }
+
+    return &truck, nil
+}

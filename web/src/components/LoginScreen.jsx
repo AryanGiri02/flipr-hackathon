@@ -1,12 +1,13 @@
 import React, { useState } from 'react';
 import api from '../api';
+
 const LoginScreen = ({ onLogin }) => {
   const [isLogin, setIsLogin] = useState(true);
   const [formData, setFormData] = useState({ 
     email: '', password: '', role: 'warehouse',
     // New fields
     company_name: '', manager_name: '', location: '',
-    service_area: '', truck_types: ''
+    service_area: '', truck_types: '' // Initialize as string for input
   });
   const [error, setError] = useState('');
 
@@ -20,15 +21,27 @@ const LoginScreen = ({ onLogin }) => {
     
     // Prepare payload: Remove empty fields to keep DB clean
     const payload = { ...formData };
+
     if (isLogin) {
         // For login, we only need email/pass
-        delete payload.company_name; delete payload.service_area; // etc...
+        delete payload.company_name; delete payload.manager_name; delete payload.location;
+        delete payload.service_area; delete payload.truck_types;
+        delete payload.role; // Login doesn't need role in payload usually, but okay if kept
     } else {
         // For signup, clean based on role
         if (formData.role === 'warehouse') {
              delete payload.service_area; delete payload.truck_types;
         } else {
+             // DEALER CLEANUP
              delete payload.company_name; delete payload.manager_name; delete payload.location;
+
+             // 🟢 FIX: Convert "Box, Flatbed" string -> ["Box", "Flatbed"] Array
+             // The Go backend will fail if this is sent as a string.
+             if (payload.truck_types && typeof payload.truck_types === 'string') {
+                 payload.truck_types = payload.truck_types.split(',').map(type => type.trim()).filter(t => t !== "");
+             } else {
+                 payload.truck_types = []; // Fallback empty array
+             }
         }
     }
 
@@ -48,6 +61,7 @@ const LoginScreen = ({ onLogin }) => {
         setIsLogin(true);
       }
     } catch (err) {
+      console.error(err);
       setError(err.response?.data?.error || "Something went wrong");
     }
   };
@@ -65,7 +79,7 @@ const LoginScreen = ({ onLogin }) => {
         <input name="email" type="email" placeholder="Email Address" onChange={handleChange} required style={inputStyle} />
         <input name="password" type="password" placeholder="Password" onChange={handleChange} required style={inputStyle} />
 
-        {/* --- DYNAMIC FIELDS (TASK 2) --- */}
+        {/* --- DYNAMIC FIELDS --- */}
         {!isLogin && (
           <>
             <select name="role" value={formData.role} onChange={handleChange} style={inputStyle}>
@@ -83,6 +97,7 @@ const LoginScreen = ({ onLogin }) => {
               <>
                 <input name="service_area" placeholder="Service Area (e.g. Delhi NCR)" onChange={handleChange} required style={inputStyle} />
                 <input name="truck_types" placeholder="Truck Types (e.g. Open, Container)" onChange={handleChange} required style={inputStyle} />
+                <p style={{fontSize: '0.8rem', color: '#94a3b8', marginTop: '-10px'}}>* Separate multiple types with commas</p>
               </>
             )}
           </>

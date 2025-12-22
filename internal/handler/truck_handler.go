@@ -34,12 +34,13 @@ func (h *TruckHandler) CreateTruck(c *gin.Context) {
 		return
 	}
 
+	truck.AvailableFrom = time.Now()
 	// 2. Call the Service
 	if err := h.service.AddTruck(truck); err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to save truck"})
 		return
 	}
-
+	
 	// 3. Send success response
 	c.JSON(http.StatusCreated, gin.H{"message": "Truck added successfully", "truck": truck})
 }

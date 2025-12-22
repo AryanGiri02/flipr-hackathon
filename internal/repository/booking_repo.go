@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"flipr-logistics/internal/domain"
+	"time"
 
 	"go.mongodb.org/mongo-driver/bson"
 	"go.mongodb.org/mongo-driver/bson/primitive"
@@ -14,9 +15,9 @@ type BookingRepository struct {
 	collection *mongo.Collection
 }
 
-func NewBookingRepository(db *mongo.Database) *BookingRepository {
+func NewBookingRepository(client *mongo.Client) *BookingRepository {
 	return &BookingRepository{
-		collection: db.Collection("bookings"),
+		collection: client.Database("flipr_hackathon").Collection("bookings"),
 	}
 }
 
@@ -126,4 +127,61 @@ func (r *BookingRepository) UpdateDetails(id string, updates map[string]interfac
 
     _, err = r.collection.UpdateOne(context.TODO(), filter, update)
     return err
+}
+
+func (r *BookingRepository) HasOverlap(truckID string, start, end time.Time) (bool, error) {
+    ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+    defer cancel()
+
+    // Query: 
+    // 1. Match the Truck
+    // 2. Status is NOT 'REJECTED' or 'CANCELLED' (ignore those)
+    // 3. Time Overlaps: (Start < NewEnd) AND (End > NewStart)
+   filter := bson.M{
+        "truck_id": truckID,
+        // ✅ FIX: Only look for Active trips. Ignore DELIVERED, REJECTED, or CANCELLED.
+        "status": bson.M{"$nin": []string{"DELIVERED", "REJECTED", "CANCELLED"}},
+        
+        // Time Overlap Logic: (StartA < EndB) and (EndA > StartB)
+        "$or": []bson.M{
+            {
+                "start_time": bson.M{"$lt": end},
+                "end_time":   bson.M{"$gt": start},
+            },
+        },
+    }
+
+    count, err := r.collection.CountDocuments(ctx, filter)
+    if err != nil {
+        return false, err
+    }
+
+    // If count > 0, it means we found an overlap
+    return count > 0, nil
+}
+
+// internal/repository/booking_repository.go
+
+// GetActiveBookingsForTruck returns all bookings that block the truck's schedule
+func (r *BookingRepository) GetActiveBookingsForTruck(truckID string) ([]domain.Booking, error) {
+    ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+    defer cancel()
+
+    // We want bookings that are NOT Cancelled, Rejected, or Delivered (Delivered means they are done)
+    filter := bson.M{
+        "truck_id": truckID,
+        "status":   bson.M{"$nin": []string{"CANCELLED", "REJECTED", "DELIVERED"}},
+    }
+
+    cursor, err := r.collection.Find(ctx, filter)
+    if err != nil {
+        return nil, err
+    }
+    defer cursor.Close(ctx)
+
+    var bookings []domain.Booking
+    if err = cursor.All(ctx, &bookings); err != nil {
+        return nil, err
+    }
+    return bookings, nil
 }
