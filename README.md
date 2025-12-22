@@ -2,6 +2,9 @@
 
 Flipr Logistics is a comprehensive logistics management system designed to optimize truck operations, automate booking schedules, and provide real-time fleet analytics. The project aims to bridge the gap between Warehouse Managers and Fleet Dealers with a seamless, full-stack solution. 🚚
 
+## 🌐 Live Demo
+**Try the App here:** 👉 [CLICK TO OPEN APP](https://flipr-hackathon-lyart.vercel.app/)
+
 ## 🚀 Features
 
 The key features of the Flipr Logistics project include:
