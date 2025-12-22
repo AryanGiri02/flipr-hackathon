@@ -82,7 +82,7 @@ npm run dev               # Start Client (http://localhost:5173)
 
 
 ## 📂 Project Structure
-
+``
 ├── cmd/api/main.go           # 🚀 Entry Point & Watchdog Scheduler
 ├── internal/
 │   ├── domain/               # 📦 Data Models (Truck, Booking, User)
@@ -93,6 +93,7 @@ npm run dev               # Start Client (http://localhost:5173)
 │   ├── src/components/       # UI Components
 │   └── src/api.js            # API Connection (Auto-detects Cloud/Local)
 └── go.mod                    # Backend Dependencies
+``
 
 ## 🛡️ License
 
